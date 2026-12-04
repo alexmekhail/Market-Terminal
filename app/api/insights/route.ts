@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createServerSupabase } from '@/lib/supabase-server';
 
 interface InsightRequest {
   ticker: string;
@@ -33,7 +34,11 @@ const FALLBACK: InsightResult = {
 };
 
 // Per-process cache and concurrency guard. Instances do not share state.
-const cache = new Map<string, { metrics: string; expiresAt: number; result: InsightResult }>();
+const cache = new Map<string, {
+  metrics: string;
+  expiresAt: number;
+  result: InsightResult & { generatedAt: number };
+}>();
 const pending = new Set<string>();
 const CACHE_TTL_MS = 60_000;
 const MAX_CACHE_ENTRIES = 256;
@@ -74,6 +79,11 @@ Return ONLY valid JSON, no preamble or markdown fences. Schema:
 }`;
 
 export async function POST(req: NextRequest) {
+  const supabase = await createServerSupabase();
+  if (!supabase) return NextResponse.json({ error: 'Authentication unavailable' }, { status: 503 });
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
   let payload: unknown;
   try {
     payload = await req.json();
@@ -178,8 +188,10 @@ Intraday Range Position: ${intradayPosition}`;
       const oldest = cache.keys().next().value;
       if (oldest !== undefined) cache.delete(oldest);
     }
-    cache.set(ticker, { metrics, expiresAt: Date.now() + CACHE_TTL_MS, result });
-    return NextResponse.json(result);
+    const generatedAt = Date.now();
+    const analysis = { ...result, generatedAt };
+    cache.set(ticker, { metrics, expiresAt: generatedAt + CACHE_TTL_MS, result: analysis });
+    return NextResponse.json(analysis);
   } catch {
     return NextResponse.json(FALLBACK);
   } finally {

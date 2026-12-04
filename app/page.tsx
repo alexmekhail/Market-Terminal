@@ -21,7 +21,7 @@ export default function DashboardPage() {
         <div className="xl:col-span-1 min-h-0">
           <TopStories />
         </div>
-        <div className="xl:col-span-2 min-h-0">
+        <div id="portfolio" className="xl:col-span-2 min-h-0 scroll-mt-16">
           <PortfolioTable />
         </div>
       </div>
