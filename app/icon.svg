@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Market Terminal logo">
+  <rect width="64" height="64" rx="14" fill="#0a0a0a"/>
+  <!-- prompt chevron -->
+  <path d="M11 22l9 9-9 9" fill="none" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- rising candlesticks -->
+  <g stroke="#e8e8e8" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round">
+    <line x1="31" y1="35" x2="31" y2="51"/>
+    <line x1="42" y1="27" x2="42" y2="47"/>
+  </g>
+  <g fill="#e8e8e8" fill-opacity="0.45">
+    <rect x="27.5" y="38" width="7" height="10" rx="1.5"/>
+    <rect x="38.5" y="30" width="7" height="13" rx="1.5"/>
+  </g>
+  <line x1="53" y1="12" x2="53" y2="42" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+  <rect x="49.5" y="16" width="7" height="20" rx="1.5" fill="#3b82f6"/>
+</svg>

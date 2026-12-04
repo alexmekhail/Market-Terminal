@@ -1,14 +1,14 @@
-# Market-Terminal
+<img src="docs/logo.svg" width="72" alt="Market Terminal logo">
 
-[Open the live dashboard](https://market-terminal-dashboard.vercel.app/)
+# Market Terminal
+
+[Open the live dashboard](https://market-terminal-dashboard.vercel.app/) · Select **Explore Demo** to try a fictional portfolio, no account needed
 
 Market-Terminal combines equity and cryptocurrency research, portfolio valuation, and watchlist management in a browser-based financial terminal. It uses Next.js to keep provider credentials on the server, share batched quote refreshes across widgets, and scope each account’s saved data through Supabase Auth and PostgreSQL row-level security.
 
-The public dashboard is live. The interactive portfolio demo described below is available in this branch and can be tried locally.
-
 ## Interactive demo
 
-1. Open the dashboard and explore the market overview and sector heatmap.
+1. Open the [live dashboard](https://market-terminal-dashboard.vercel.app/) and explore the market overview and sector heatmap.
 2. Select **Explore Demo** in the header to jump to the fictional portfolio.
 3. Add, edit, or remove a stock or ETF holding. The portfolio recalculates market value and unrealized gain or loss from available quotes. When only some positions have prices, the header shows a quoted subtotal.
 4. Open **Watchlist** to browse its sample entries. Use **Find stocks** or **Search** to look up a stock or ETF, then select **Watch** on its detail page. Select any watchlist row to view its chart, statistics, news, and a labeled static analysis example.
