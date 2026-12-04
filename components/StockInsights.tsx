@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { useAuth } from './AuthProvider';
+import { useDemo } from './DemoProvider';
 import { Skeleton } from '@/components/Skeleton';
 
 type Signal = 'Strong Buy' | 'Buy' | 'Hold' | 'Sell' | 'Strong Sell';
@@ -12,6 +14,7 @@ interface InsightResult {
   sentiment: Sentiment;
   reasons: string[];
   summary: string;
+  generatedAt?: number;
 }
 
 export interface StockInsightsData {
@@ -65,11 +68,35 @@ function SignalBadge({ signal }: { signal: Signal }) {
   );
 }
 
-export function StockInsights({ ticker, stockData }: StockInsightsProps) {
-  const [result, setResult] = useState<InsightResult | null>(null);
-  const [loading, setLoading] = useState(true);
+const SAMPLE: InsightResult = {
+  signal: 'Hold',
+  confidence: 60,
+  sentiment: 'Neutral',
+  reasons: [
+    'An illustrative $190 close sits near the middle of a $186–$194 range.',
+    'A $189 previous close implies a modest gain for the example session.',
+    'The sample includes a single session, so trend context is limited.',
+    'Volume needs a historical baseline to support a directional view.',
+  ],
+  summary: 'The fictional snapshot illustrates how the analysis panel presents a neutral signal.',
+};
+
+export function StockInsights(props: StockInsightsProps) {
+  const { user, loading } = useAuth();
+  const demo = useDemo();
+  if (user) return <InsightPanel key={user.id} {...props} />;
+  if (demo.session) return <InsightPanel key="sample" {...props} sample />;
+  return (
+    <div className="border-t border-border bg-bg-secondary px-4 py-4 font-mono text-xs text-text-muted">
+      {loading ? 'Checking sign-in status…' : 'Sign in to generate AI insights.'}
+    </div>
+  );
+}
+
+function InsightPanel({ ticker, stockData, sample = false }: StockInsightsProps & { sample?: boolean }) {
+  const [result, setResult] = useState<InsightResult | null>(sample ? SAMPLE : null);
+  const [loading, setLoading] = useState(!sample);
   const [error, setError] = useState(false);
-  const [generatedAt, setGeneratedAt] = useState('');
 
   // Keep a ref so fetchInsights always reads the latest stockData
   // without needing it as a useCallback dep (avoids re-fetching on every price tick)
@@ -92,7 +119,6 @@ export function StockInsights({ ticker, stockData }: StockInsightsProps) {
       if (!res.ok) throw new Error(`status ${res.status}`);
       const insight: InsightResult = await res.json();
       setResult(insight);
-      setGeneratedAt(new Date().toLocaleTimeString());
     } catch {
       setError(true);
     } finally {
@@ -103,10 +129,10 @@ export function StockInsights({ ticker, stockData }: StockInsightsProps) {
   // Trigger fetch once real snapshot data arrives
   const hasPrice = stockData !== null && stockData.price > 0;
   useEffect(() => {
-    if (hasPrice) {
+    if (!sample && hasPrice) {
       fetchInsights();
     }
-  }, [hasPrice, fetchInsights]);
+  }, [hasPrice, fetchInsights, sample]);
 
   const cfg = result ? SIGNAL_CONFIG[result.signal] : null;
 
@@ -117,7 +143,7 @@ export function StockInsights({ ticker, stockData }: StockInsightsProps) {
         <span className="font-mono text-xs font-bold text-text-muted uppercase tracking-widest">
           AI Insights
         </span>
-        {!loading && (
+        {!sample && !loading && (
           <button
             onClick={fetchInsights}
             className="font-mono text-sm text-text-muted hover:text-accent transition-colors px-1.5 py-0.5 rounded border border-transparent hover:border-border leading-none"
@@ -128,6 +154,15 @@ export function StockInsights({ ticker, stockData }: StockInsightsProps) {
           </button>
         )}
       </div>
+
+      {sample && (
+        <p className="mb-3 font-mono text-xs text-text-secondary">
+          Sample analysis · Illustrative AAPL snapshot dated Dec 3, 2026 with fictional prices.
+          This static example is for interface demonstration only.
+        </p>
+      )}
+
+      {loading && !hasPrice && <p className="mb-3 font-mono text-xs text-text-muted">Waiting for market data.</p>}
 
       {/* Loading skeleton */}
       {loading && (
@@ -212,10 +247,12 @@ export function StockInsights({ ticker, stockData }: StockInsightsProps) {
             {result.summary}
           </p>
 
+          <p className="font-mono text-[10px] text-text-muted">For information only. Investment decisions require independent research.</p>
+
           {/* Timestamp */}
-          {generatedAt && (
+          {result.generatedAt !== undefined && (
             <p className="font-mono text-[10px] text-text-muted">
-              Generated at {generatedAt}
+              Generated at {new Date(result.generatedAt).toLocaleString()}
             </p>
           )}
         </>

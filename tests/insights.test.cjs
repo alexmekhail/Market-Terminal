@@ -10,9 +10,13 @@ const request = (payload = metrics) => new NextRequest('http://localhost/api/ins
 });
 const providerResponse = (value = insight) => Response.json({ content: [{ text: JSON.stringify(value) }] });
 
-function setup(fetch, configured = true) {
+function setup(fetch, configured = true, user = { id: 'verified-user' }) {
   let now = 100_000;
-  const route = loadRoute('app/api/insights/route.ts', {}, {
+  const route = loadRoute('app/api/insights/route.ts', {
+    '@/lib/supabase-server': {
+      createServerSupabase: async () => ({ auth: { getUser: async () => ({ data: { user }, error: null }) } }),
+    },
+  }, {
     fetch, AbortSignal, Date: { now: () => now },
     process: { env: configured ? { ANTHROPIC_API_KEY: 'synthetic-test-key' } : {} },
   });
@@ -40,8 +44,10 @@ test('blocks concurrent duplicates and changed metrics, then refreshes after cac
   while (!resolveProvider) await new Promise(setImmediate);
   assert.equal((await post(request())).status, 429);
   resolveProvider(providerResponse());
-  assert.equal((await (await first).json()).signal, 'Buy');
-  assert.equal((await (await post(request())).json()).signal, 'Buy');
+  const generated = await (await first).json();
+  assert.equal(generated.signal, 'Buy');
+  assert.equal(generated.generatedAt, 100_000);
+  assert.deepEqual(await (await post(request())).json(), generated);
   assert.equal((await post(request({ ...metrics, price: 101 }))).headers.get('Retry-After'), '60');
   assert.equal(calls, 1);
   advance(60_000);
@@ -76,4 +82,9 @@ test('caps total in-flight provider calls across different symbols', async () =>
   assert.equal((await post(request())).status, 429);
   waiting.forEach((resolve) => resolve(providerResponse()));
   for (const response of await Promise.all(requests)) assert.equal(response.status, 200);
+});
+
+test('anonymous callers cannot generate paid insights even with valid metrics', async () => {
+  const { post } = setup(() => assert.fail('Unexpected provider call'), true, null);
+  assert.equal((await post(request())).status, 401);
 });

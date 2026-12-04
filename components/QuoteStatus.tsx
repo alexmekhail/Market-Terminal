@@ -18,7 +18,7 @@ export function QuoteStatus({ state }: { state: PollState & { loading?: boolean 
     : state.error ? 'Refresh failed' : null;
 
   return (
-    <span role="status" className={`text-[10px] font-mono ${warning || status === 'Stale quotes' || missing ? 'text-amber-400' : 'text-text-muted'}`}>
+    <span role="status" className={`text-[10px] font-mono ${warning || status === 'Stale quotes' || missing ? 'text-amber-400' : 'text-text-secondary'}`}>
       {values.length ? status : (state.loading || state.refreshing) ? 'Loading quotes…' : 'Quotes unavailable'}
       {timestamp !== null && (
         <> · {marketTimes.length ? 'Market' : 'Snapshot'} as of <time dateTime={new Date(timestamp).toISOString()}>

@@ -17,7 +17,10 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npx playwright install --with-deps chromium
       - run: npm test
+        env:
+          RUN_BROWSER_TESTS: "1"
 
   deploy:
     runs-on: ubuntu-latest

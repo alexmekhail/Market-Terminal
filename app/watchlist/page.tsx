@@ -5,6 +5,8 @@ import { QuoteStatus } from '@/components/QuoteStatus';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useDemo } from '@/components/DemoProvider';
+import { setDemoWatched } from '@/lib/demo-session';
 import { useAuth } from '@/components/AuthProvider';
 import { StockDetailPanel } from '@/components/StockDetailPanel';
 import type { WatchlistItem } from '@/types';
@@ -13,13 +15,15 @@ import { Skeleton } from '@/components/Skeleton';
 
 export default function WatchlistPage() {
   const { user } = useAuth();
-  return <WatchlistPageContent key={user?.id ?? 'anonymous'} userId={user?.id} />;
+  const { session } = useDemo();
+  return <WatchlistPageContent key={session ? 'demo' : user?.id ?? 'anonymous'} userId={user?.id} />;
 }
 
 function WatchlistPageContent({ userId }: { userId?: string }) {
-  const [items, setItems] = useState<WatchlistItem[]>([]);
+  const demo = useDemo();
+  const [savedItems, setItems] = useState<WatchlistItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selection, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
     setItems([]);
@@ -48,17 +52,23 @@ function WatchlistPageContent({ userId }: { userId?: string }) {
     return () => controller.abort();
   }, [userId]);
 
-  const polling = useMarketPolling(userId ? items.map((item) => item.ticker) : []);
+  const items = demo.session?.watchlist.map((ticker) => ({ id: ticker, ticker })) ?? savedItems;
+  const selected = items.some((item) => item.ticker === selection) ? selection : items[0]?.ticker;
+  const polling = useMarketPolling(items.map((item) => item.ticker));
   const { quotes: prices } = polling;
 
   async function removeFromWatchlist(ticker: string) {
+    if (demo.session) {
+      demo.update((session) => setDemoWatched(session, ticker, false));
+      return;
+    }
     const response = await fetch(`/api/watchlist?ticker=${encodeURIComponent(ticker)}`, { method: 'DELETE' });
     if (!response.ok) return;
     setItems((previous) => previous.filter((item) => item.ticker !== ticker));
     if (selected === ticker) setSelected(items.find((item) => item.ticker !== ticker)?.ticker ?? null);
   }
 
-  if (!userId) {
+  if (!userId && !demo.session) {
     return (
       <div className="max-w-screen-xl mx-auto px-4 py-20 text-center">
         <p className="text-text-muted font-mono text-sm">Sign in to view your watchlist.</p>
@@ -66,7 +76,7 @@ function WatchlistPageContent({ userId }: { userId?: string }) {
     );
   }
 
-  if (loading) {
+  if (loading && !demo.session) {
     return (
       <div className="max-w-screen-xl mx-auto px-4 py-6">
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -102,10 +112,11 @@ function WatchlistPageContent({ userId }: { userId?: string }) {
         {/* Watchlist sidebar */}
         <div className="xl:col-span-1">
           <div className="border border-border rounded overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-border bg-bg-tertiary">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border bg-bg-tertiary">
               <span className="text-xs font-mono font-semibold text-text-secondary uppercase tracking-wider">
-                Watchlist ({items.length})
+                {demo.session ? 'Demo watchlist' : 'Watchlist'} ({items.length})
               </span>
+              {demo.session && <Link href="/search" className="text-xs font-mono text-accent hover:underline">Find stocks</Link>}
             </div>
             <div className="overflow-y-auto max-h-[600px]">
               {items.map((item) => {
@@ -121,6 +132,7 @@ function WatchlistPageContent({ userId }: { userId?: string }) {
                   >
                     <button
                       onClick={() => setSelected(item.ticker)}
+                      aria-pressed={isSelected}
                       className="flex-1 flex items-center justify-between gap-3 text-left"
                     >
                       <div>
@@ -136,13 +148,13 @@ function WatchlistPageContent({ userId }: { userId?: string }) {
                           </div>
                         </div>
                       ) : (
-                        <Skeleton className="h-8 w-16" />
+                        polling.loading ? <Skeleton className="h-8 w-16" /> : <span className="text-xs text-text-muted">Unavailable</span>
                       )}
                     </button>
                     <button
                       onClick={() => removeFromWatchlist(item.ticker)}
-                      className="ml-2 text-text-muted hover:text-loss opacity-0 group-hover:opacity-100 transition-all text-lg leading-none flex-shrink-0"
-                      title="Remove"
+                      className="ml-2 text-text-muted hover:text-loss transition-all text-lg leading-none flex-shrink-0"
+                      aria-label={`Remove ${item.ticker} from watchlist`}
                     >
                       ×
                     </button>

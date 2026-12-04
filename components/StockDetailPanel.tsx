@@ -9,6 +9,8 @@ import { NewsPanel } from '@/components/NewsPanel';
 import { PriceDisplay } from '@/components/PriceDisplay';
 import { StockInsights } from '@/components/StockInsights';
 import { Skeleton } from '@/components/Skeleton';
+import { useDemo } from './DemoProvider';
+import { isDemoSymbol, setDemoWatched } from '@/lib/demo-session';
 import { useAuth } from '@/components/AuthProvider';
 import type { ChartDataPoint, TimeRange } from '@/types';
 import { isPositiveChange, formatVolume, formatPrice } from '@/lib/utils';
@@ -29,7 +31,8 @@ function StockDetailContent({ ticker }: Props) {
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [chartLoading, setChartLoading] = useState(true);
   const [range, setRange] = useState<TimeRange>('1D');
-  const [inWatchlist, setInWatchlist] = useState(false);
+  const demo = useDemo();
+  const [inPersonalWatchlist, setInWatchlist] = useState(false);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
 
   const polling = useMarketPolling([ticker]);
@@ -61,7 +64,13 @@ function StockDetailContent({ ticker }: Props) {
     return () => controller.abort();
   }, [ticker, user]);
 
+  const inWatchlist = demo.session?.watchlist.includes(ticker) ?? inPersonalWatchlist;
+
   async function toggleWatchlist() {
+    if (demo.session) {
+      demo.update((session) => setDemoWatched(session, ticker, !inWatchlist));
+      return;
+    }
     if (!user) return;
     setWatchlistLoading(true);
     try {
@@ -97,10 +106,11 @@ function StockDetailContent({ ticker }: Props) {
           >
             {ticker}
           </Link>
-          {user && (
+          {(user || (demo.session && isDemoSymbol(ticker))) && (
             <button
               onClick={toggleWatchlist}
               disabled={watchlistLoading}
+              aria-pressed={inWatchlist}
               className={`text-xs font-mono px-2 py-0.5 rounded border transition-colors ${
                 inWatchlist
                   ? 'border-gain text-gain hover:bg-gain hover:text-black'
@@ -112,7 +122,7 @@ function StockDetailContent({ ticker }: Props) {
           )}
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="mb-1"><QuoteStatus state={polling} /></div>
           {snapshotLoading ? (
             <Skeleton className="h-6 w-36" />
@@ -157,11 +167,11 @@ function StockDetailContent({ ticker }: Props) {
       <StockChart data={chartData} isPositive={positive} loading={chartLoading} />
 
       {/* News (1/3) | AI Insights (2/3) */}
-      <div className="border-t border-border grid grid-cols-3 min-h-[400px]">
-        <div className="col-span-1 border-r border-border overflow-y-auto">
+      <div className="border-t border-border grid grid-cols-1 md:grid-cols-3 min-h-[400px]">
+        <div className="md:col-span-1 md:border-r border-border overflow-y-auto">
           <NewsPanel ticker={ticker} />
         </div>
-        <div className="col-span-2 overflow-y-auto">
+        <div className="md:col-span-2 min-w-0 overflow-y-auto">
           <StockInsights
             key={ticker}
             ticker={ticker}
